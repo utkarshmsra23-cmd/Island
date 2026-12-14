@@ -1341,16 +1341,31 @@ final class Camera: NSObject, ObservableObject, AVCapturePhotoCaptureDelegate {
     let session = AVCaptureSession()
     private let output = AVCapturePhotoOutput()
     private let queue = DispatchQueue(label: "camera")
+    @Published var flash = false
+    @Published var statusText = ""
 
     func start() {
+        DispatchQueue.main.async {
+            NSApp.activate(ignoringOtherApps: true)
+        }
         AVCaptureDevice.requestAccess(for: .video) { ok in
-            guard ok else { return }
+            guard ok else {
+                DispatchQueue.main.async { self.statusText = "Enable Camera in System Settings" }
+                return
+            }
             self.queue.async {
-                if self.session.inputs.isEmpty,
-                   let device = AVCaptureDevice.default(for: .video),
-                   let input = try? AVCaptureDeviceInput(device: device) {
-                    self.session.addInput(input)
-                    self.session.addOutput(self.output)
+                if self.session.inputs.isEmpty {
+                    self.session.beginConfiguration()
+                    self.session.sessionPreset = .photo
+                    if let device = AVCaptureDevice.default(for: .video),
+                       let input = try? AVCaptureDeviceInput(device: device),
+                       self.session.canAddInput(input) {
+                        self.session.addInput(input)
+                    }
+                    if self.session.canAddOutput(self.output) {
+                        self.session.addOutput(self.output)
+                    }
+                    self.session.commitConfiguration()
                 }
                 if !self.session.isRunning {
                     self.session.startRunning()
@@ -1366,17 +1381,34 @@ final class Camera: NSObject, ObservableObject, AVCapturePhotoCaptureDelegate {
     }
 
     func snap() {
+        DispatchQueue.main.async {
+            self.flash = true
+            NSSound(named: "Tink")?.play()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+                self.flash = false
+            }
+        }
         queue.async {
-            guard self.session.isRunning else { return }
-            self.output.capturePhoto(with: AVCapturePhotoSettings(), delegate: self)
+            if !self.session.isRunning {
+                self.session.startRunning()
+            }
+            guard self.session.outputs.contains(self.output) else { return }
+            let settings = AVCapturePhotoSettings()
+            self.output.capturePhoto(with: settings, delegate: self)
         }
     }
 
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
         guard let data = photo.fileDataRepresentation(),
-              let dir = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first else { return }
+              let dir = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first else { return }
         let url = dir.appendingPathComponent("Island-\(Int(Date().timeIntervalSince1970)).jpg")
         try? data.write(to: url)
+        DispatchQueue.main.async {
+            self.statusText = "Saved to Pictures!"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                self.statusText = ""
+            }
+        }
     }
 }
 
@@ -1715,13 +1747,18 @@ struct Island: View {
                             .font(.caption2)
                             .buttonStyle(.bordered)
                             Spacer()
-                            Button(m.playtimeActive ? "Recall (ESC)" : "Play on Screen") {
+                            Button {
                                 if m.playtimeActive { m.recallPet() } else { m.startPetPlaytime(duration: 45) }
+                            } label: {
+                                Text(m.playtimeActive ? "Recall (ESC)" : "Play on Screen")
+                                    .font(.caption2.bold())
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5)
+                                    .background(accent)
+                                    .foregroundColor(.black)
+                                    .clipShape(Capsule())
                             }
-                            .font(.caption2.bold())
-                            .buttonStyle(.borderedProminent)
-                            .tint(accent)
-                            .foregroundColor(.black)
+                            .buttonStyle(.plain)
                         }
 
                     case .timer:
@@ -1743,16 +1780,22 @@ struct Island: View {
 
                         HStack(spacing: 20) {
                             iconBtn("minus.circle") { m.minutes = max(1, m.minutes - 1) }
-                            Button(m.timerEnd == nil ? "Start Focus" : "Cancel") {
+                            Button {
                                 if m.timerEnd == nil {
                                     m.startFocus(seconds: Double(m.minutes * 60))
                                 } else {
                                     m.timerEnd = nil
                                 }
+                            } label: {
+                                Text(m.timerEnd == nil ? "Start Focus" : "Cancel")
+                                    .font(.caption.bold())
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 6)
+                                    .background(m.timerEnd == nil ? accent : Color.red.opacity(0.85))
+                                    .foregroundColor(m.timerEnd == nil ? .black : .white)
+                                    .clipShape(Capsule())
                             }
-                            .buttonStyle(.borderedProminent)
-                            .tint(accent)
-                            .foregroundColor(.black)
+                            .buttonStyle(.plain)
                             iconBtn("plus.circle") { m.minutes += 1 }
                         }
 
@@ -1778,32 +1821,62 @@ struct Island: View {
                             .background(Color.white.opacity(0.06))
                             .clipShape(RoundedRectangle(cornerRadius: 10))
 
-                            Button("Test Incoming Call HUD") {
+                            Button {
                                 m.simulateIncomingCall()
+                            } label: {
+                                Text("Test Incoming Call HUD")
+                                    .font(.caption.bold())
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 6)
+                                    .background(callGreen)
+                                    .foregroundColor(.black)
+                                    .clipShape(Capsule())
                             }
-                            .buttonStyle(.borderedProminent)
-                            .tint(callGreen)
-                            .foregroundColor(.black)
+                            .buttonStyle(.plain)
                         }
 
                     case .camera:
-                        Preview(camera: camera)
-                            .frame(height: 150)
-                            .scaleEffect(x: -1, y: 1)
-                            .clipShape(RoundedRectangle(cornerRadius: 14))
-                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.2), lineWidth: 1))
-                        iconBtn("camera.circle.fill") { camera.snap() }
-                            .font(.title)
-                            .foregroundColor(accent)
+                        ZStack {
+                            Preview(camera: camera)
+                                .frame(height: 145)
+                                .scaleEffect(x: -1, y: 1)
+                                .clipShape(RoundedRectangle(cornerRadius: 14))
+                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.2), lineWidth: 1))
+                            if camera.flash {
+                                RoundedRectangle(cornerRadius: 14)
+                                    .fill(Color.white.opacity(0.85))
+                                    .frame(height: 145)
+                            }
+                        }
+                        HStack(spacing: 12) {
+                            iconBtn("camera.circle.fill") { camera.snap() }
+                                .font(.title)
+                                .foregroundColor(accent)
+                            if !camera.statusText.isEmpty {
+                                Text(camera.statusText)
+                                    .font(.caption2.bold())
+                                    .foregroundColor(accent)
+                            }
+                        }
 
                     case .stopwatch:
-                        Text(clock(m.elapsed) + String(format: ".%d", Int(m.elapsed * 10) % 10))
-                            .font(.system(size: 38, weight: .bold).monospacedDigit())
+                        TimelineView(.periodic(from: .now, by: 0.05)) { context in
+                            let liveElapsed = m.swTotal + (m.swStart.map { context.date.timeIntervalSince($0) } ?? 0)
+                            Text(clock(liveElapsed) + String(format: ".%d", Int(max(0, liveElapsed) * 10) % 10))
+                                .font(.system(size: 38, weight: .bold).monospacedDigit())
+                                .foregroundColor(m.swStart != nil ? accent : .white)
+                        }
                         HStack(spacing: 16) {
-                            Button(m.swStart == nil ? "Start" : "Pause") { m.toggleStopwatch() }
-                                .buttonStyle(.borderedProminent)
-                                .tint(accent)
-                                .foregroundColor(.black)
+                            Button { m.toggleStopwatch() } label: {
+                                Text(m.swStart == nil ? "Start" : "Pause")
+                                    .font(.caption.bold())
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 6)
+                                    .background(m.swStart == nil ? accent : Color.orange)
+                                    .foregroundColor(.black)
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
                             Button("Reset") { m.swStart = nil; m.swTotal = 0 }
                                 .buttonStyle(.bordered)
                         }
@@ -1815,11 +1888,17 @@ struct Island: View {
                             .lineLimit(3)
                             .frame(minHeight: 50)
                         HStack(spacing: 16) {
-                            Button("AirDrop") { m.airDrop() }
-                                .buttonStyle(.borderedProminent)
-                                .tint(accent)
-                                .foregroundColor(.black)
-                                .disabled(m.files.isEmpty)
+                            Button { m.airDrop() } label: {
+                                Text("AirDrop")
+                                    .font(.caption.bold())
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 6)
+                                    .background(m.files.isEmpty ? Color.white.opacity(0.15) : accent)
+                                    .foregroundColor(m.files.isEmpty ? .white.opacity(0.4) : .black)
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(m.files.isEmpty)
                             Button("Clear") { m.files = [] }
                                 .buttonStyle(.bordered)
                         }
