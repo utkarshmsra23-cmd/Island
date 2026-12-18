@@ -19,6 +19,10 @@ cat > "$APP/Info.plist" <<'EOF'
   <key>LSUIElement</key><true/>
   <key>NSCameraUsageDescription</key><string>Show the camera preview in the island.</string>
   <key>NSAppleEventsUsageDescription</key><string>Control Music and Spotify.</string>
+  <key>NSCalendarsUsageDescription</key><string>Show your next meeting in the island.</string>
+  <key>NSRemindersUsageDescription</key><string>Add reminders from the island.</string>
+  <key>NSRemindersFullAccessUsageDescription</key><string>Add reminders from the island.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>Show your next meeting in the island.</string>
 </dict></plist>
 EOF
 codesign --force --sign - "$OUT"

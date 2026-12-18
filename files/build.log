@@ -1,0 +1,57 @@
+Island.swift:1626:37: warning: 'activateIgnoringOtherApps' was deprecated in macOS 14.0: ignoringOtherApps is deprecated in macOS 14 and will have no effect. [#DeprecatedDeclaration]
+1624 |         if let bid = call.bundleID,
+1625 |            let app = NSRunningApplication.runningApplications(withBundleIdentifier: bid).first {
+1626 |             app.activate(options: [.activateIgnoringOtherApps])
+     |                                     `- warning: 'activateIgnoringOtherApps' was deprecated in macOS 14.0: ignoringOtherApps is deprecated in macOS 14 and will have no effect. [#DeprecatedDeclaration]
+1627 |         } else if let app = NSWorkspace.shared.runningApplications.first(where: { $0.localizedName == call.appName }) {
+1628 |             app.activate(options: [.activateIgnoringOtherApps])
+
+Island.swift:1628:37: warning: 'activateIgnoringOtherApps' was deprecated in macOS 14.0: ignoringOtherApps is deprecated in macOS 14 and will have no effect. [#DeprecatedDeclaration]
+1626 |             app.activate(options: [.activateIgnoringOtherApps])
+1627 |         } else if let app = NSWorkspace.shared.runningApplications.first(where: { $0.localizedName == call.appName }) {
+1628 |             app.activate(options: [.activateIgnoringOtherApps])
+     |                                     `- warning: 'activateIgnoringOtherApps' was deprecated in macOS 14.0: ignoringOtherApps is deprecated in macOS 14 and will have no effect. [#DeprecatedDeclaration]
+1629 |         }
+1630 |         dismissCallBanner()
+
+Island.swift:2080:17: warning: capture of 'src' with non-Sendable type 'HUDSource' in a '@Sendable' closure [#SendableClosureCaptures]
+1069 | 
+1070 | // Reads system volume and the built-in display brightness
+1071 | final class HUDSource {
+     |             `- note: class 'HUDSource' does not conform to the 'Sendable' protocol
+1072 |     private typealias DSGet = @convention(c) (UInt32, UnsafeMutablePointer<Float>) -> Int32
+1073 |     private var getBrightness: DSGet?
+     :
+2078 |         let src = hudSource
+2079 |         Script.action.async {
+2080 |             if !src.setVolume(Float(v)) { Script.runNow("set volume output volume \(Int(v * 100))") }
+     |                 `- warning: capture of 'src' with non-Sendable type 'HUDSource' in a '@Sendable' closure [#SendableClosureCaptures]
+2081 |         }
+2082 |     }
+
+Island.swift:2239:21: warning: capture of 'src' with non-Sendable type 'HUDSource' in a '@Sendable' closure [#SendableClosureCaptures]
+1069 | 
+1070 | // Reads system volume and the built-in display brightness
+1071 | final class HUDSource {
+     |             `- note: class 'HUDSource' does not conform to the 'Sendable' protocol
+1072 |     private typealias DSGet = @convention(c) (UInt32, UnsafeMutablePointer<Float>) -> Int32
+1073 |     private var getBrightness: DSGet?
+     :
+2237 |         let src = hudSource
+2238 |         DispatchQueue.global(qos: .utility).async {
+2239 |             let v = src.volume()
+     |                     `- warning: capture of 'src' with non-Sendable type 'HUDSource' in a '@Sendable' closure [#SendableClosureCaptures]
+2240 |             let b = src.brightness()
+2241 |             Task { @MainActor in
+
+Island.swift:3483:14: warning: 'onChange(of:perform:)' was deprecated in macOS 14.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+3481 |             }
+3482 |             .shadow(color: m.activeCall != nil ? callGreen.opacity(0.35) : Color.black.opacity(open ? 0.55 : 0.25), radius: open ? 18 : 6, y: 6)
+3483 |             .onChange(of: m.expanded) { isOpen in
+     |              `- warning: 'onChange(of:perform:)' was deprecated in macOS 14.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+3484 |                 if !isOpen { camera.stop() }
+3485 |             }
+
+[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+[#SendableClosureCaptures]: <https://docs.swift.org/compiler/documentation/diagnostics/sendable-closure-captures>
+/Users/u_mishra/Applications/Island.app: replacing existing signature
